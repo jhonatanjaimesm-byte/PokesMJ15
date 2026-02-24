@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokémon Legends Z‑A Shop</title>
+
+<style>
+body { margin: 0; font-family: Arial, sans-serif; background: #0f172a; color: white; }
+header { background: #111827; padding: 15px; text-align: center; font-size: 24px; font-weight: bold; }
+#controls { display:flex; gap:10px; padding:10px; justify-content:center; }
+#controls input, #controls select { padding:6px; border-radius:5px; border:none; width:200px; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; padding: 10px; }
+.card { background: #1f2937; border-radius: 8px; padding: 8px; text-align: center; }
+.card img { width: 96px; height: 96px; image-rendering: pixelated; }
+button, select, input { width: 100%; margin-top: 4px; padding: 6px; border-radius: 5px; border: none; }
+button { background: #3b82f6; color: white; cursor: pointer; }
+#cartBtn { position: fixed; bottom: 20px; right: 20px; background: #22c55e; padding: 14px; border-radius: 50%; font-size: 18px; z-index: 999; }
+#cart { position: fixed; top: 0; right: 0; width: 300px; height: 100%; background: #020617; transform: translateX(100%); transition: .3s; padding: 10px; overflow-y: auto; z-index: 998; }
+#cart.open { transform: translateX(0); }
+.modalOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 1000; }
+.modal { background: #111827; padding: 20px; border-radius: 10px; text-align: center; }
+.alphaEffect { filter: hue-rotate(0deg) saturate(200%) brightness(1.2) contrast(1.1) drop-shadow(0 0 8px red); }
+.shinyEffect { filter: drop-shadow(0 0 8px gold) brightness(1.1); }
+.shinyAlphaEffect { filter: drop-shadow(0 0 8px orange) brightness(1.2) contrast(1.1); }
+.evsSection { font-size: 12px; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header>🜂 Tienda Pokémon Legends Z‑A — Master Arceus</header>
+
+<div id="controls">
+  <input type="text" id="searchName" placeholder="Buscar por nombre...">
+  <select id="typeFilter">
+    <option value="">Todos los tipos</option>
+    <option value="Fire">Fuego</option>
+    <option value="Water">Agua</option>
+    <option value="Grass">Planta</option>
+    <option value="Electric">Eléctrico</option>
+    <option value="Normal">Normal</option>
+    <option value="Rock">Roca</option>
+    <option value="Ground">Tierra</option>
+    <option value="Steel">Acero</option>
+    <option value="Ghost">Fantasma</option>
+    <option value="Poison">Veneno</option>
+    <option value="Psychic">Psíquico</option>
+    <option value="Ice">Hielo</option>
+    <option value="Dragon">Dragón</option>
+    <option value="Fighting">Lucha</option>
+    <option value="Dark">Siniestro</option>
+    <option value="Fairy">Hada</option>
+    <option value="Flying">Volador</option>
+    <option value="Bug">Bicho</option>
+  </select>
+</div>
+
+<div id="grid"></div>
+
+<button id="cartBtn">🛒</button>
+
+<div id="cart">
+  <h3>Carrito</h3>
+  <div id="cartItems"></div>
+  <hr>
+  <b>Total: $<span id="total">0.00</span></b>
+  <br><br>
+  <button id="showPay">Pagar</button>
+</div>
+
+<div class="modalOverlay" id="payModal">
+  <div class="modal">
+    <h2>Pagar con Yolo Pago</h2>
+    <img id="qrImg" src="" alt="QR" style="width:200px;height:200px;">
+    <p id="yoloTxt"></p>
+    <button onclick="closePayModal()">Cerrar</button>
+  </div>
+</div>
+
+<script>
+  const YOLO_QR_URL = "https://i.postimg.cc/Rh2TjLCN/IMG-20260224-WA0018.jpg";
+const YOLO_NUMBER = "59177085308"; // tu número Yolo Pago
+
+
+const PRICES = { normal: 0.5, shiny: 1, alpha: 1, shiny_alpha: 1.5 };
+
+// --- TU LISTA DE 364 POKEMON DB ---
+// No se toca la lista
+const POKEMON_DB = [
+"Chikorita","Bayleef","Meganium","Tepig","Pignite","Emboar","Totodile","Croconaw","Feraligatr",
+"Fletchling","Fletchinder","Talonflame","Bunnelby","Diggersby","Scatterbug","Spewpa","Vivillon",
+"Weedle","Kakuna","Beedrill","Pidgey","Pidgeotto","Pidgeot",
+"Mareep","Flaaffy","Ampharos","Patrat","Watchog","Budew","Roselia","Roserade",
+"Magikarp","Gyarados","Binacle","Barbaracle","Staryu","Starmie","Flabébé","Floette","Florges",
+"Skiddo","Gogoat","Espurr","Meowstic","Litleo","Pyroar","Pancham","Pangoro","Trubbish","Garbodor",
+"Dedenne","Pichu","Pikachu","Raichu","Cleffa","Clefairy","Clefable",
+"Spinarak","Ariados","Ekans","Arbok","Abra","Kadabra","Alakazam","Gastly","Haunter","Gengar",
+"Venipede","Whirlipede","Scolipede","Honedge","Doublade","Aegislash",
+"Bellsprout","Weepinbell","Victreebel","Pansage","Simisage","Pansear","Simisear","Panpour","Simipour",
+"Meditite","Medicham","Electrike","Manectric","Ralts","Kirlia","Gardevoir","Gallade",
+"Houndour","Houndoom","Swablu","Altaria","Audino","Spritzee","Aromatisse","Swirlix","Slurpuff",
+"Eevee","Vaporeon","Jolteon","Flareon","Espeon","Umbreon","Leafeon","Glaceon","Sylveon",
+"Buneary","Lopunny","Shuppet","Banette","Vanillite","Vanillish","Vanilluxe","Numel","Camerupt",
+"Hippopotas","Hippowdon","Drilbur","Excadrill","Sandile","Krokorok","Krookodile","Machop",
+"Machoke","Machamp","Gible","Gabite","Garchomp","Carbink","Sableye","Mawile","Absol","Riolu",
+"Lucario","Slowpoke","Slowbro","Slowking","Carvanha","Sharpedo","Tynamo","Eelektrik","Eelektross",
+"Dratini","Dragonair","Dragonite","Bulbasaur","Ivysaur","Venusaur","Charmander","Charmeleon",
+"Charizard","Squirtle","Wartortle","Blastoise","Stunfisk","Furfrou","Inkay","Malamar","Skrelp",
+"Dragalge","Clauncher","Clawitzer","Goomy","Sliggoo","Goodra","Delibird","Snorunt","Glalie","Froslass",
+"Snover","Abomasnow","Bergmite","Avalugg","Scyther","Scizor","Pinsir","Heracross","Emolga","Hawlucha",
+"Phantump","Trevenant","Scraggy","Scrafty","Noibat","Noivern","Klefki","Litwick","Lampent","Chandelure",
+"Aerodactyl","Tyrunt","Tyrantrum","Amaura","Aurorus","Onix","Steelix","Aron","Lairon","Aggron",
+"Helioptile","Heliolisk","Pumpkaboo","Gourgeist","Larvitar","Pupitar","Tyranitar","Froakie","Frogadier",
+"Greninja","Falinks","Chespin","Quilladin","Chesnaught","Skarmory","Fennekin","Braixen","Delphox",
+"Bagon","Shelgon","Salamence","Kangaskhan","Drampa","Beldum","Metang","Metagross","Xerneas","Yveltal",
+"Zygarde","Mewtwo","Mankey","Primeape","Annihilape","Meowth","Persian","Perrserker","Farfetchd",
+"Sirfetchd","Cubone","Marowak","Porygon","Porygon2","PorygonZ","Capsakid","Scovillain","Tinkatink",
+"Tinkatuff","Tinkaton","Cyclizar","Glimmet","Glimmora","Rotom","Greavard","Houndstone","Sandygast",
+"Palossand","Kecleon","Flamigo","Cryogonal","Dondozo","Tatsugiri","Frigibax","Arctibax","Baxcalibur",
+"Gimmighoul","Gholdengo","Qwilfish","Overqwil","Treecko","Grovyle","Sceptile","Torchic","Combusken",
+"Blaziken","Mudkip","Marshtomp","Swampert","Feebas","Milotic","Chingling","Chimecho","Indeedee","Purrloin",
+"Liepard","Munna","Musharna","Throh","Sawk","Yamask","Cofagrigus","Runerigus","Wimpod","Golisopod",
+"Nickit","Thievul","Clobbopus","Grapploct","Mimikyu","Kleavor","Morpeko","Golett","Golurk","Rookidee",
+"Corvisquire","Corviknight","Igglybuff","Jigglypuff","Wigglytuff","Fidough","Dachsbun","Starly","Staravia",
+"Staraptor","Spoink","Grumpig","Squawkabilly","Crabrawler","Crabominable","Nacli","Naclstack","Garganacl",
+"Gulpin","Swalot","Zubat","Golbat","Crobat","Charcadet","Armarouge","Ceruledge","Maschiff","Mabosstiff",
+"Toxel","Toxtricity","Shroodle","Grafaiai","Zangoose","Seviper","MimeJr","MrMime","MrRime","Foongus","Amoonguss",
+"Heatran","Volcanion","Cobalion","Terrakion","Virizion","Keldeo","Meloetta","Genesect","Hoopa","Marshadow",
+"Meltan","Melmetal","Darkrai","Latias","Latios","Kyogre","Groudon","Rayquaza","Magearna","Zeraora"
+];
+
+const POKEMON_TYPES = {
+  // solo ejemplo, necesitarás completar todos los tipos
+  "Chikorita":["Grass"],"Bayleef":["Grass"],"Meganium":["Grass"],
+  "Tepig":["Fire"],"Pignite":["Fire"],"Emboar":["Fire"],
+  "Totodile":["Water"],"Croconaw":["Water"],"Feraligatr":["Water"]
+  // ... el resto según corresponda
+};
+
+let cart=[];
+
+function renderPokemon(){
+  const grid=document.getElementById("grid");
+  grid.innerHTML="";
+  const searchTerm=document.getElementById("searchName").value.toLowerCase();
+  const typeFilter=document.getElementById("typeFilter").value;
+
+  POKEMON_DB.forEach((name,index)=>{
+    if(searchTerm && !name.toLowerCase().includes(searchTerm)) return;
+    if(typeFilter && POKEMON_TYPES[name] && !POKEMON_TYPES[name].includes(typeFilter)) return;
+
+    const card=document.createElement("div");
+    card.className="card";
+
+    card.innerHTML=`
+      <img id="img-${index}" src="https://img.pokemondb.net/sprites/home/normal/${name.toLowerCase()}.png">
+      <div>${name}</div>
+      <select class="select-variant" id="var-${index}">
+        <option value="normal">Normal</option>
+        <option value="shiny">Shiny</option>
+        <option value="alpha">Alpha</option>
+        <option value="shiny_alpha">Shiny Alpha</option>
+      </select>
+      <div class="evsSection">
+        EVs: <span id="evlbl-${index}">0</span>/510
+        <br>
+        HP <input type="number" id="ev1-${index}" max="210" min="0" value="0"><br>
+        ATK <input type="number" id="ev2-${index}" max="210" min="0" value="0"><br>
+        DEF <input type="number" id="ev3-${index}" max="210" min="0" value="0"><br>
+        SPA <input type="number" id="ev4-${index}" max="210" min="0" value="0"><br>
+        SPD <input type="number" id="ev5-${index}" max="210" min="0" value="0"><br>
+        SPE <input type="number" id="ev6-${index}" max="210" min="0" value="0">
+      </div>
+      <button onclick="addToCart(${index})">Agregar</button>
+    `;
+    grid.appendChild(card);
+
+    const selectVar=document.getElementById(`var-${index}`);
+    const imgEl=document.getElementById(`img-${index}`);
+    selectVar.addEventListener("change",(e)=>{
+      imgEl.classList.remove("alphaEffect","shinyEffect","shinyAlphaEffect");
+      const val=e.target.value;
+      if(val==="normal") imgEl.src=`https://img.pokemondb.net/sprites/home/normal/${name.toLowerCase()}.png`;
+      if(val==="shiny") imgEl.src=`https://img.pokemondb.net/sprites/home/shiny/${name.toLowerCase()}.png`;
+      if(val==="alpha") imgEl.classList.add("alphaEffect");
+      if(val==="shiny_alpha") imgEl.classList.add("shinyAlphaEffect");
+    });
+
+    for(let ev=1;ev<=6;ev++){
+      document.getElementById(`ev${ev}-${index}`).addEventListener("input",()=>{
+        let total=0;
+        for(let e=1;e<=6;e++) total+=Number(document.getElementById(`ev${e}-${index}`).value)||0;
+        if(total>510){
+          const over=total-510;
+          const inp=document.getElementById(`ev${ev}-${index}`);
+          inp.value=Math.max(0,inp.value-over);
+          alert("Excediste el máximo de EVs totales (510)");
+        }
+        document.getElementById(`evlbl-${index}`).innerText=total;
+      });
+    }
+  });
+}
+
+// Carrito
+function addToCart(i){
+  const name=POKEMON_DB[i];
+  const variant=document.getElementById(`var-${i}`).value;
+  const evTotal=[...Array(6).keys()].reduce((s,e)=>s+Number(document.getElementById(`ev${e+1}-${i}`).value||0),0);
+  cart.push({name,variant,ev:evTotal,price:PRICES[variant]});
+  updateCart();
+}
+
+function updateCart(){
+  const ci=document.getElementById("cartItems");
+  ci.innerHTML="";
+  let total=0;
+  cart.forEach(item=>{
+    total+=item.price;
+    ci.innerHTML+=`• ${item.name} (${item.variant}) — $${item.price}<br>`;
+  });
+  document.getElementById("total").innerText=total.toFixed(2);
+}
+
+// Carrito toggle
+const cartBtn=document.getElementById("cartBtn");
+const cartDiv=document.getElementById("cart");
+cartBtn.addEventListener("click",()=>{ cartDiv.classList.toggle("open"); });
+
+document.getElementById("showPay").addEventListener("click",()=>{
+  document.getElementById("qrImg").src=YOLO_QR_URL;
+  document.getElementById("yoloTxt").innerText=`Numero Yolo Pago: +${YOLO_NUMBER}`;
+  document.getElementById("payModal").style.display="flex";
+});
+function closePayModal(){ document.getElementById("payModal").style.display="none"; }
+
+document.getElementById("searchName").addEventListener("input",renderPokemon);
+document.getElementById("typeFilter").addEventListener("change",renderPokemon);
+
+renderPokemon();
+</script>
+</body>
+</html>
